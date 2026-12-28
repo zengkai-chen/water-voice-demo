@@ -7,6 +7,7 @@
   <meta name="description" content="水厂工业语音识别与术语纠错独立演示页面">
   <title>水厂工业语音识别与术语纠错演示</title>
   <link rel="stylesheet" href="./assets/style.css">
+  <script src="./data/domain-knowledge.js" defer></script>
   <script src="./data/demo-data.js" defer></script>
   <script src="./assets/app.js" defer></script>
 </head>
@@ -20,7 +21,7 @@
           <small>识别与术语纠错演示</small>
         </span>
       </a>
-      <div class="topbar-note">独立组内原型 · 暂不接入教师平台</div>
+      <div class="topbar-note">个人核心模块 + 第七组接口原型 · 暂不接入教师平台</div>
     </div>
   </header>
 
@@ -56,6 +57,9 @@
       </button>
       <button class="module-tab" type="button" data-tab="normalize" aria-selected="false">
         <span>05</span>规范化与复核
+      </button>
+      <button class="module-tab" type="button" data-tab="integration" aria-selected="false">
+        <span>06</span>组内接口
       </button>
     </nav>
 
@@ -98,11 +102,25 @@
           <i>→</i>
           <div class="flow-step"><b>02</b><strong>噪声混合</strong><small>MIMII 泵机 / 风机</small></div>
           <i>→</i>
-          <div class="flow-step"><b>03</b><strong>预训练 ASR</strong><small>Paraformer / SenseVoice</small></div>
+          <div class="flow-step"><b>03</b><strong>去噪接口</strong><small>第七组平台模块</small></div>
           <i>→</i>
-          <div class="flow-step"><b>04</b><strong>三级纠错</strong><small>精确 / 模糊 / 复核</small></div>
+          <div class="flow-step"><b>04</b><strong>预训练 ASR</strong><small>Paraformer / SenseVoice</small></div>
           <i>→</i>
-          <div class="flow-step"><b>05</b><strong>规范化</strong><small>单位与人工确认</small></div>
+          <div class="flow-step"><b>05</b><strong>三级纠错</strong><small>精确 / 模糊 / 复核</small></div>
+          <i>→</i>
+          <div class="flow-step"><b>06</b><strong>规范化与输出</strong><small>单位、复核、JSON</small></div>
+        </div>
+        <div class="boundary-grid">
+          <article class="boundary-card core">
+            <span>陈增凯 · 论文核心</span>
+            <strong>离线音频、预训练 ASR、三级纠错、单位规范化</strong>
+            <p>不训练或微调 ASR，不调用 LLM API，不包含设备控制。</p>
+          </article>
+          <article class="boundary-card team">
+            <span>第七组 · 平台整合</span>
+            <strong>去噪、意图识别、自然语言澄清</strong>
+            <p>以独立接口连接；意图识别与大模型澄清不写进个人论文的核心纠错链路。</p>
+          </article>
         </div>
         <div class="notice-card">
           <strong>数据性质说明</strong>
@@ -112,9 +130,37 @@
 
       <section class="tab-panel" id="panel-audio" data-panel="audio" hidden>
         <div class="section-heading">
-          <p class="section-kicker">AUDIO COMPARISON</p>
-          <h2>原始语音 → 加噪语音</h2>
-          <p>同一句话的四档音频保持相同文件名主干，便于逐级比较噪声强度对识别结果的影响。</p>
+          <p class="section-kicker">OFFLINE INPUT &amp; AUDIO COMPARISON</p>
+          <h2>离线语音输入 → 加噪 → 去噪接口</h2>
+          <p>可试听预置开发集，也可选择本机离线音频。静态页面只在浏览器本地读取文件，不上传音频，也不在浏览器内运行 ASR。</p>
+        </div>
+        <div class="offline-input-grid">
+          <article class="upload-card" id="uploadCard">
+            <div class="card-heading">
+              <h3>选择本机离线音频</h3>
+              <span>WAV / MP3 / M4A / FLAC / OGG</span>
+            </div>
+            <label class="upload-dropzone" for="offlineAudioInput">
+              <input id="offlineAudioInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg">
+              <strong>点击选择，或将音频拖到此处</strong>
+              <span>文件只在当前浏览器中用于试听与波形显示</span>
+            </label>
+            <div id="uploadedAudioState" class="uploaded-state">
+              <div class="empty-state">尚未选择本机音频；右侧仍可使用预置开发集案例。</div>
+            </div>
+          </article>
+          <article class="pipeline-card">
+            <div class="card-heading">
+              <h3>当前音频链路状态</h3>
+              <span id="pipelineMode">预置案例</span>
+            </div>
+            <ol class="pipeline-status" id="pipelineStatus"></ol>
+            <p class="interface-note">去噪后音频由第七组平台接口提供。当前页面不把 Clean 音频冒充“去噪结果”。</p>
+          </article>
+        </div>
+        <div class="subsection-heading">
+          <h3>预置开发集：原始语音与四档条件</h3>
+          <p>同一句话保持相同文件名主干，用于比较 Clean、20、10、5 dB 对识别结果的影响。</p>
         </div>
         <div class="audio-grid" id="audioGrid"></div>
         <div class="notice-card">
@@ -151,8 +197,16 @@
         </div>
         <div class="two-column">
           <article class="panel-card">
-            <div class="card-heading"><h3>热词与目标术语</h3><span id="termCount"></span></div>
+            <div class="card-heading"><h3>知识库术语与目标词</h3><span id="termCount"></span></div>
             <div class="chip-row" id="termChips"></div>
+            <div class="kb-source-box">
+              <div>
+                <span>知识库来源</span>
+                <strong id="knowledgeSourceName"></strong>
+              </div>
+              <p id="knowledgeSourceNote"></p>
+              <div class="kb-entry-list" id="knowledgeEntries"></div>
+            </div>
           </article>
           <article class="panel-card warning-card">
             <div class="card-heading"><h3>人工复核与拒改</h3><span>L3</span></div>
@@ -187,6 +241,65 @@
           <article class="panel-card review-card">
             <div class="card-heading"><h3>人工复核结论</h3><span id="reviewBadge"></span></div>
             <div id="finalReview"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="panel-integration" data-panel="integration" hidden>
+        <div class="section-heading">
+          <p class="section-kicker">TEAM CONTRACT</p>
+          <h2>第七组统一接口与责任边界</h2>
+          <p>陈增凯模块在术语纠错、单位规范化与人工复核后输出标准 JSON；意图识别和大模型澄清属于外层平台模块，可独立接入或替换。</p>
+        </div>
+        <div class="team-flow" aria-label="第七组语音处理链路">
+          <div class="team-node core-node"><span>陈增凯</span><strong>离线音频</strong><small>本地文件输入</small></div>
+          <i>→</i>
+          <div class="team-node team-node"><span>组内平台</span><strong>去噪</strong><small>待提供接口</small></div>
+          <i>→</i>
+          <div class="team-node core-node"><span>陈增凯</span><strong>预训练 ASR</strong><small>不训练 / 不微调</small></div>
+          <i>→</i>
+          <div class="team-node core-node"><span>陈增凯</span><strong>术语纠错 + 复核</strong><small>词典 / 规则 / ITN</small></div>
+          <i>→</i>
+          <div class="team-node external-node"><span>李鸿斌</span><strong>意图识别</strong><small>独立下游模块</small></div>
+          <i>→</i>
+          <div class="team-node external-node"><span>刘佳祁</span><strong>自然语言澄清</strong><small>平台外层</small></div>
+        </div>
+        <div class="boundary-grid">
+          <article class="boundary-card core">
+            <span>个人论文核心链路</span>
+            <strong>离线音频 → ASR → 纠错 → 规范化 → 人工复核标记</strong>
+            <p>该链路必须能够脱离组内平台独立运行，不调用任何 LLM API。</p>
+          </article>
+          <article class="boundary-card team">
+            <span>第七组整合链路</span>
+            <strong>去噪接口 + 下游意图识别 + 自然语言澄清</strong>
+            <p>以 JSON 对接；关闭下游模块时，不影响陈增凯模块输出。</p>
+          </article>
+        </div>
+        <div class="panel-card contract-card">
+          <div class="card-heading">
+            <h3>当前案例 JSON 输出契约</h3>
+            <div class="contract-actions">
+              <button class="copy-button" id="copyContractButton" type="button">复制 JSON</button>
+              <button class="copy-button secondary" id="downloadContractButton" type="button">下载 JSON</button>
+            </div>
+          </div>
+          <p class="contract-intro">字段名可直接用于组内后端接口；当前页面状态为“预计算演示”，真实部署时由本地 Python 服务填入。</p>
+          <pre id="contractOutput" tabindex="0"></pre>
+          <div id="copyFeedback" class="copy-feedback" aria-live="polite"></div>
+        </div>
+        <div class="two-column">
+          <article class="panel-card">
+            <div class="card-heading"><h3>接口状态说明</h3><span>v0.2</span></div>
+            <div class="status-list">
+              <div><strong>已具备</strong><span>音频输入、ASR 结果、纠错日志、规范化结果、人工复核标记</span></div>
+              <div><strong>待接入</strong><span>真实去噪音频路径和耗时</span></div>
+              <div><strong>独立下游</strong><span>意图识别结果、澄清问题与大模型侧响应</span></div>
+            </div>
+          </article>
+          <article class="panel-card warning-card">
+            <div class="card-heading"><h3>禁止越界</h3><span>论文约束</span></div>
+            <p class="constraint-note">个人论文系统不训练或微调 ASR，不调用生成式模型 API；关键数值始终标记人工复核。组内平台的大模型澄清不能反向成为个人纠错系统运行所必需的依赖。</p>
           </article>
         </div>
       </section>

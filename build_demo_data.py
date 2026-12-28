@@ -18,6 +18,7 @@ TERMS = DATA_ROOT / "07_参考规则" / "术语表_初稿.csv"
 BASELINES = DATA_ROOT / "10_模型基线结果"
 AUDIO_OUT = PROJECT / "assets" / "audio"
 JS_OUT = PROJECT / "data" / "demo-data.js"
+KNOWLEDGE_OUT = PROJECT / "data" / "domain-knowledge.js"
 SELECTED_IDS = {"1", "4", "16", "19", "25"}
 
 CONDITIONS = [
@@ -76,6 +77,42 @@ def load_l1_variants() -> list[tuple[str, str, list[str]]]:
             if variant and variant != target:
                 variants.append((variant, target, keywords))
     return sorted(variants, key=lambda item: len(item[0]), reverse=True)
+
+
+def build_knowledge_payload() -> dict:
+    entries = []
+    for row in load_csv(TERMS):
+        note = row["备注"].strip()
+        entries.append(
+            {
+                "term": row["标准词"].strip(),
+                "pinyin": row["拼音"].strip(),
+                "variants": [
+                    item.strip()
+                    for item in row["混淆变体"].split("|")
+                    if item.strip()
+                ],
+                "context": [
+                    item.strip()
+                    for item in row["上下文关键词"].split("|")
+                    if item.strip()
+                ],
+                "note": note,
+                "source": (
+                    "术语表_初稿.csv · 数据记录"
+                    if note.startswith("实测")
+                    else "术语表_初稿.csv · 候选规则"
+                ),
+            }
+        )
+    return {
+        "version": "0.2",
+        "name": "水厂排泥场景术语表（项目初版）",
+        "source_file": str(TERMS).replace("\\", "/"),
+        "status": "项目初版术语源，已用于演示级纠错；待接入教师平台的 Clarifier 知识库后替换或合并。",
+        "boundary": "本文件只提供术语、混淆变体和上下文关键词，不包含生成式模型调用。",
+        "entries": entries,
+    }
 
 
 def apply_corrections(
@@ -278,7 +315,21 @@ def main() -> None:
         "window.DEMO_DATA = " + json.dumps(payload, ensure_ascii=False, indent=2) + ";\n",
         encoding="utf-8",
     )
-    print({"samples": len(samples), "conditions": len(CONDITIONS), "data": str(JS_OUT)})
+    knowledge_payload = build_knowledge_payload()
+    KNOWLEDGE_OUT.write_text(
+        "window.DOMAIN_KNOWLEDGE = "
+        + json.dumps(knowledge_payload, ensure_ascii=False, indent=2)
+        + ";\n",
+        encoding="utf-8",
+    )
+    print(
+        {
+            "samples": len(samples),
+            "conditions": len(CONDITIONS),
+            "knowledge_entries": len(knowledge_payload["entries"]),
+            "data": str(JS_OUT),
+        }
+    )
 
 
 def target_snr(row: dict[str, str]) -> float | None:
