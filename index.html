@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102d45">
+  <meta name="description" content="水厂工业语音识别与术语纠错独立演示页面">
+  <title>水厂工业语音识别与术语纠错演示</title>
+  <link rel="stylesheet" href="./assets/style.css">
+  <script src="./data/demo-data.js" defer></script>
+  <script src="./assets/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="page-shell topbar-inner">
+      <a class="brand" href="#overview" aria-label="返回数据总览">
+        <span class="brand-code">ASR</span>
+        <span>
+          <strong>水厂工业语音</strong>
+          <small>识别与术语纠错演示</small>
+        </span>
+      </a>
+      <div class="topbar-note">独立组内原型 · 暂不接入教师平台</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="page-shell hero-grid">
+        <div>
+          <p class="eyebrow">离线音频 · 预训练 ASR · 规则后处理</p>
+          <h1>从原始语音到<br><span>可核对工业文本</span></h1>
+          <p class="hero-copy">面向水厂排泥场景，使用 Paraformer-zh 与 SenseVoiceSmall，展示原始语音、噪声混合、ASR 识别、三级术语纠错、数字单位规范化和人工复核的完整链路。</p>
+        </div>
+        <div class="hero-badges" aria-label="项目边界">
+          <span>不训练 / 不微调</span>
+          <span>不调用 LLM API</span>
+          <span>不使用设备控制接口</span>
+          <span>关键数值人工复核</span>
+        </div>
+      </div>
+    </section>
+
+    <nav class="module-nav page-shell" aria-label="演示模块">
+      <button class="module-tab active" type="button" data-tab="overview" aria-selected="true">
+        <span>01</span>数据总览
+      </button>
+      <button class="module-tab" type="button" data-tab="audio" aria-selected="false">
+        <span>02</span>原始 → 加噪
+      </button>
+      <button class="module-tab" type="button" data-tab="asr" aria-selected="false">
+        <span>03</span>ASR 对比
+      </button>
+      <button class="module-tab" type="button" data-tab="correction" aria-selected="false">
+        <span>04</span>热词与纠错
+      </button>
+      <button class="module-tab" type="button" data-tab="normalize" aria-selected="false">
+        <span>05</span>规范化与复核
+      </button>
+    </nav>
+
+    <section class="context-bar page-shell" aria-label="演示上下文">
+      <label>
+        <span>演示语句</span>
+        <select id="sampleSelect"></select>
+      </label>
+      <label>
+        <span>音频条件</span>
+        <select id="conditionSelect">
+          <option value="Clean">Clean</option>
+          <option value="20dB">20 dB</option>
+          <option value="10dB">10 dB</option>
+          <option value="5dB">5 dB</option>
+        </select>
+      </label>
+      <label>
+        <span>识别模型</span>
+        <select id="modelSelect">
+          <option value="paraformer">Paraformer-zh</option>
+          <option value="sensevoice">SenseVoiceSmall</option>
+        </select>
+      </label>
+      <div class="context-current">
+        <span>当前参考文本</span>
+        <strong id="referenceText"></strong>
+      </div>
+    </section>
+
+    <div class="page-shell content">
+      <section class="tab-panel active" id="panel-overview" data-panel="overview">
+        <div class="section-heading">
+          <p class="section-kicker">DATA &amp; PIPELINE</p>
+          <h2>数据规模与演示范围</h2>
+        </div>
+        <div class="stats-grid" id="statsGrid"></div>
+        <div class="flow-card">
+          <div class="flow-step"><b>01</b><strong>专业语句</strong><small>TTS 合成 30 条</small></div>
+          <i>→</i>
+          <div class="flow-step"><b>02</b><strong>噪声混合</strong><small>MIMII 泵机 / 风机</small></div>
+          <i>→</i>
+          <div class="flow-step"><b>03</b><strong>预训练 ASR</strong><small>Paraformer / SenseVoice</small></div>
+          <i>→</i>
+          <div class="flow-step"><b>04</b><strong>三级纠错</strong><small>精确 / 模糊 / 复核</small></div>
+          <i>→</i>
+          <div class="flow-step"><b>05</b><strong>规范化</strong><small>单位与人工确认</small></div>
+        </div>
+        <div class="notice-card">
+          <strong>数据性质说明</strong>
+          <p id="datasetNote"></p>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="panel-audio" data-panel="audio" hidden>
+        <div class="section-heading">
+          <p class="section-kicker">AUDIO COMPARISON</p>
+          <h2>原始语音 → 加噪语音</h2>
+          <p>同一句话的四档音频保持相同文件名主干，便于逐级比较噪声强度对识别结果的影响。</p>
+        </div>
+        <div class="audio-grid" id="audioGrid"></div>
+        <div class="notice-card">
+          <strong>混合口径</strong>
+          <p>噪声来自官方 MIMII 正常泵机与风机。Clean 直接使用 16 kHz 单声道语音；20、10、5 dB 按语音与噪声功率比精确缩放。点击任意音频卡可同步切换页面上下文。</p>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="panel-asr" data-panel="asr" hidden>
+        <div class="section-heading">
+          <p class="section-kicker">PRETRAINED ASR</p>
+          <h2>模型原始识别对比</h2>
+          <p>两个模型均只加载一次并在同一 CPU 条件下评测；CER 去除空白和标点后按字符计算。</p>
+        </div>
+        <div class="model-grid" id="asrGrid"></div>
+      </section>
+
+      <section class="tab-panel" id="panel-correction" data-panel="correction" hidden>
+        <div class="section-heading">
+          <p class="section-kicker">HOTWORD &amp; POST-PROCESSING</p>
+          <h2>热词与三级术语纠错</h2>
+          <p>热词列表用于提示领域词范围；正式演示结果来自确定性词典和受限规则后处理，不调用生成式模型。</p>
+        </div>
+        <div class="correction-summary" id="correctionSummary"></div>
+        <div class="text-comparison">
+          <article>
+            <span class="text-label">ASR 原始文本</span>
+            <p id="rawText"></p>
+          </article>
+          <article class="corrected">
+            <span class="text-label">三级纠错后文本</span>
+            <p id="correctedText"></p>
+          </article>
+        </div>
+        <div class="two-column">
+          <article class="panel-card">
+            <div class="card-heading"><h3>热词与目标术语</h3><span id="termCount"></span></div>
+            <div class="chip-row" id="termChips"></div>
+          </article>
+          <article class="panel-card warning-card">
+            <div class="card-heading"><h3>人工复核与拒改</h3><span>L3</span></div>
+            <div id="reviewFlags"></div>
+          </article>
+        </div>
+        <div class="panel-card table-card">
+          <div class="card-heading"><h3>修改日志</h3><span id="logCount"></span></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>层级</th><th>原词</th><th>目标词</th><th>依据</th></tr>
+              </thead>
+              <tbody id="correctionLogBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="panel-normalize" data-panel="normalize" hidden>
+        <div class="section-heading">
+          <p class="section-kicker">ITN &amp; HUMAN REVIEW</p>
+          <h2>数字单位规范化与可靠性提示</h2>
+          <p>只统一书写形式，不做单位换算，也不修改识别出的数值内容。关键数值始终保留人工确认提示。</p>
+        </div>
+        <div class="normalized-flow" id="normalizedFlow"></div>
+        <div class="two-column">
+          <article class="panel-card">
+            <div class="card-heading"><h3>规范化规则日志</h3><span id="normalizeCount"></span></div>
+            <div id="normalizationLog"></div>
+          </article>
+          <article class="panel-card review-card">
+            <div class="card-heading"><h3>人工复核结论</h3><span id="reviewBadge"></span></div>
+            <div id="finalReview"></div>
+          </article>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="page-shell footer-inner">
+      <span>水厂工业语音识别与术语纠错 · 独立组内演示版</span>
+      <span id="footerMeta"></span>
+    </div>
+  </footer>
+</body>
+</html>
